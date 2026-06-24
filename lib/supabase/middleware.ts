@@ -31,18 +31,27 @@ export async function updateSession(request: NextRequest) {
     // supabase.auth.getUser(). A simple mistake can make it very hard to debug
     // auth issues.
 
-    const {
-        data: { user },
-    } = await supabase.auth.getUser()
+    let user = null;
+    try {
+        const { data } = await supabase.auth.getUser();
+        user = data.user;
+    } catch (error) {
+        console.error("Middleware Auth Error:", error);
+    }
 
     // Check maintenance mode
-    const { data: settings } = await supabase
-        .from('site_settings')
-        .select('maintenance_mode')
-        .eq('id', 1)
-        .single()
+    let isMaintenanceMode = false;
+    try {
+        const { data: settings } = await supabase
+            .from('site_settings')
+            .select('maintenance_mode')
+            .eq('id', 1)
+            .single();
+        isMaintenanceMode = settings?.maintenance_mode || false;
+    } catch (error) {
+        console.error("Middleware Site Settings Error:", error);
+    }
 
-    const isMaintenanceMode = settings?.maintenance_mode || false
     const isMaintenancePage = request.nextUrl.pathname === '/maintenance'
     const isAdminRoute = request.nextUrl.pathname.startsWith('/admin')
     const isAuthRoute = request.nextUrl.pathname === '/login' || request.nextUrl.pathname === '/register'
@@ -67,17 +76,21 @@ export async function updateSession(request: NextRequest) {
         }
 
         // Check profile role
-        const { data: profile } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', user.id)
-            .single()
+        let role = null;
+        try {
+            const { data: profile } = await supabase
+                .from('profiles')
+                .select('role')
+                .eq('id', user.id)
+                .single();
+            role = profile?.role?.toLowerCase();
+        } catch (error) {
+            console.error("Middleware Profile Role Check Error:", error);
+        }
 
-        const role = profile?.role?.toLowerCase()
         console.log("Middleware: Admin Route Access Logic", {
             userId: user.id,
-            foundRole: role,
-            profileData: profile
+            foundRole: role
         })
 
         if (role !== 'admin' && role !== 'super admin') {
@@ -95,13 +108,18 @@ export async function updateSession(request: NextRequest) {
             return supabaseResponse
         }
 
-        const { data: profile } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', user.id)
-            .single()
+        let role = null;
+        try {
+            const { data: profile } = await supabase
+                .from('profiles')
+                .select('role')
+                .eq('id', user.id)
+                .single();
+            role = profile?.role?.toLowerCase();
+        } catch (error) {
+            console.error("Middleware Auth Route Profile Check Error:", error);
+        }
 
-        const role = profile?.role?.toLowerCase()
         if (role === 'admin' || role === 'super admin') {
             return NextResponse.redirect(new URL('/admin/dashboard', request.url))
         }
